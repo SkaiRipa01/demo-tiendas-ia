@@ -52,13 +52,13 @@
 <body class="antialiased selection:bg-zinc-900 selection:text-white">
 
     <!-- ===================================================================== -->
-    <!-- BARRA SUPERIOR DE AGENCIA / SELECTOR MULTI-RUBRO (PARA DEMO Y GESTIÓN) -->
+    <!-- BARRA SUPERIOR DE AGENCIA / SELECTOR MULTI-RUBRO (OCULTA EN CLIENTES) -->
     <!-- ===================================================================== -->
-    <div class="bg-zinc-950 text-zinc-200 border-b border-zinc-800 px-3 sm:px-6 py-2 text-xs">
+    <div id="agency-demo-bar" class="hidden bg-zinc-950 text-zinc-200 border-b border-zinc-800 px-3 sm:px-6 py-2 text-xs">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
                 <span class="inline-flex items-center gap-1 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full text-[10px] font-extrabold">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> SUPABASE LIVE
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> MODO AGENCIA
                 </span>
                 <span class="text-zinc-400 hidden sm:inline">Cambiar local activo:</span>
                 <select id="store-switcher-select" onchange="switchStoreBySlug(this.value)" class="bg-zinc-900 border border-zinc-700 text-white text-xs font-bold rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-400">
@@ -70,9 +70,12 @@
                 <span id="rubro-badge-top" class="text-[10px] font-extrabold uppercase tracking-wider bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-md">
                     RUBRO: ROPA
                 </span>
-                <button onclick="copyCurrentStoreShareLink()" class="text-[11px] bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition" title="Copiar link directo de esta tienda">
-                    <i data-lucide="link" class="w-3 h-3 text-emerald-400"></i>
-                    <span class="hidden md:inline">Copiar Link Tienda</span>
+                <button onclick="copyCurrentStoreShareLink()" class="text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 transition" title="Copiar link limpio para entregar al dueño del local">
+                    <i data-lucide="link" class="w-3 h-3"></i>
+                    <span>Copiar Link Limpio Cliente</span>
+                </button>
+                <button onclick="toggleAgencyBar(false)" class="text-[11px] bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-1 rounded-lg transition" title="Ocultar barra de agencia">
+                    <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
         </div>
@@ -85,8 +88,8 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 
-                <!-- Identidad del Local -->
-                <div class="flex items-center gap-3">
+                <!-- Identidad del Local (5 clics rápidos muestran/ocultan barra agencia) -->
+                <div onclick="handleSecretAgencyTap()" class="flex items-center gap-3 cursor-pointer select-none" title="Tienda Oficial">
                     <div id="store-logo-box" class="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shadow-sm font-display font-extrabold text-lg">
                         V.
                     </div>
@@ -330,7 +333,7 @@
                 </div>
 
                 <!-- Card 3: Alta de Nuevo Local (Multi-Tenant SaaS) -->
-                <details class="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
+                <details id="agency-create-store-box" class="hidden bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
                     <summary class="px-5 py-3.5 bg-emerald-50/70 cursor-pointer font-extrabold text-xs text-emerald-950 flex items-center justify-between">
                         <span class="flex items-center gap-2">
                             <i data-lucide="building-2" class="w-4 h-4 text-emerald-600"></i>
@@ -584,46 +587,90 @@
             if (!currentStore) return;
             const url = new URL(window.location.href);
             url.searchParams.set('tienda', currentStore.slug);
+            url.searchParams.delete('demo'); // Link limpio sin barra de agencia
             const ta = document.createElement('textarea');
             ta.value = url.toString();
             document.body.appendChild(ta);
             ta.select();
             document.execCommand('copy');
             document.body.removeChild(ta);
-            showToast(`Link copiado: ?tienda=${currentStore.slug}`);
+            showToast(`Link limpio de cliente copiado (?tienda=${currentStore.slug})`);
+        }
+
+        let isAgencyModeVisible = false;
+        let secretTapCount = 0;
+        let secretTapTimer = null;
+
+        function toggleAgencyBar(show) {
+            isAgencyModeVisible = show;
+            const bar = document.getElementById('agency-demo-bar');
+            const createStoreBox = document.getElementById('agency-create-store-box');
+            if (bar) bar.classList.toggle('hidden', !show);
+            if (createStoreBox) createStoreBox.classList.toggle('hidden', !show);
+        }
+
+        function handleSecretAgencyTap() {
+            secretTapCount++;
+            clearTimeout(secretTapTimer);
+            secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 1200);
+            if (secretTapCount >= 5) {
+                secretTapCount = 0;
+                toggleAgencyBar(!isAgencyModeVisible);
+                showToast(isAgencyModeVisible ? "Modo Agencia activado" : "Vista Cliente limpia activada");
+            }
         }
 
         // =====================================================================
         // 4. CARGA DE LOCALES Y ADAPTACIÓN DINÁMICA POR RUBRO
         // =====================================================================
         async function initApp() {
+            const params = new URLSearchParams(window.location.search);
+            const hasExplicitStore = params.has('tienda');
+            const forceDemo = params.get('demo') === '1';
+
+            // Si entran sin ?tienda= (tu acceso directo de demo) o con ?demo=1, mostrar barra agencia.
+            // Si entran con ?tienda=nombre-local, ocultar barra agencia para que el cliente vea solo su tienda.
+            toggleAgencyBar(!hasExplicitStore || forceDemo);
+
             // Verificar sesión previa de dueño si existe
             const { data: sessionData } = await supabaseClient.auth.getSession();
             currentUser = sessionData?.session?.user || null;
             updateOwnerAuthButtonUI();
 
-            // Obtener todos los locales de Supabase
-            const { data: stores, error } = await supabaseClient
-                .from('locales')
-                .select('*')
-                .order('created_at', { ascending: true });
-
-            if (error) {
-                console.error("Error cargando locales:", error);
-                showToast("Error conectando con Supabase. Revisá tu conexión.");
-                return;
-            }
-
-            allStores = stores || [];
-            renderStoreSwitcher();
-
-            // Determinar qué tienda abrir desde URL ?tienda=<slug>
-            const params = new URLSearchParams(window.location.search);
             const requestedSlug = params.get('tienda') || 'vertice-ropa';
-            const matched = allStores.find(s => s.slug === requestedSlug) || allStores[0];
 
-            if (matched) {
-                await activateStore(matched);
+            if (isAgencyModeVisible) {
+                // En Modo Agencia cargamos todos los locales para poder cambiar entre ellos
+                const { data: stores, error } = await supabaseClient
+                    .from('locales')
+                    .select('*')
+                    .order('created_at', { ascending: true });
+
+                if (error) {
+                    console.error("Error cargando locales:", error);
+                    showToast("Error conectando con Supabase. Revisá tu conexión.");
+                    return;
+                }
+
+                allStores = stores || [];
+                renderStoreSwitcher();
+                const matched = allStores.find(s => s.slug === requestedSlug) || allStores[0];
+                if (matched) await activateStore(matched);
+            } else {
+                // En Modo Cliente consultamos ÚNICAMENTE el local de ese cliente
+                const { data: singleStore, error } = await supabaseClient
+                    .from('locales')
+                    .select('*')
+                    .eq('slug', requestedSlug)
+                    .single();
+
+                if (error || !singleStore) {
+                    showToast("No se encontró el local solicitado");
+                    return;
+                }
+
+                allStores = [singleStore];
+                await activateStore(singleStore);
             }
         }
 
