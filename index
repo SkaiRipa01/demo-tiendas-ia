@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motor Tiendas IA | Plataforma Multi-Rubro en Tiempo Real</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-color: #111827;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FAFAFA;
+            color: #18181B;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .bg-brand {
+            background-color: var(--brand-color) !important;
+        }
+        .text-brand {
+            color: var(--brand-color) !important;
+        }
+        .border-brand {
+            border-color: var(--brand-color) !important;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes pulseFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+        .animate-float {
+            animation: pulseFloat 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-zinc-900 selection:text-white">
+
+    <!-- ===================================================================== -->
+    <!-- BARRA SUPERIOR DE AGENCIA / SELECTOR MULTI-RUBRO (PARA DEMO Y GESTIÓN) -->
+    <!-- ===================================================================== -->
+    <div class="bg-zinc-950 text-zinc-200 border-b border-zinc-800 px-3 sm:px-6 py-2 text-xs">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full text-[10px] font-extrabold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> SUPABASE LIVE
+                </span>
+                <span class="text-zinc-400 hidden sm:inline">Cambiar local activo:</span>
+                <select id="store-switcher-select" onchange="switchStoreBySlug(this.value)" class="bg-zinc-900 border border-zinc-700 text-white text-xs font-bold rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-400">
+                    <option value="vertice-ropa">Cargando locales...</option>
+                </select>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span id="rubro-badge-top" class="text-[10px] font-extrabold uppercase tracking-wider bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-md">
+                    RUBRO: ROPA
+                </span>
+                <button onclick="copyCurrentStoreShareLink()" class="text-[11px] bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition" title="Copiar link directo de esta tienda">
+                    <i data-lucide="link" class="w-3 h-3 text-emerald-400"></i>
+                    <span class="hidden md:inline">Copiar Link Tienda</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- HEADER PRINCIPAL DE LA TIENDA ACTIVA                                  -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-zinc-200 shadow-2xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                
+                <!-- Identidad del Local -->
+                <div class="flex items-center gap-3">
+                    <div id="store-logo-box" class="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shadow-sm font-display font-extrabold text-lg">
+                        V.
+                    </div>
+                    <div>
+                        <h1 id="store-name-header" class="text-base sm:text-xl font-extrabold tracking-tight text-zinc-950 leading-none">
+                            Cargando tienda...
+                        </h1>
+                        <div class="flex items-center gap-2 mt-1 text-[11px] text-zinc-500 font-medium">
+                            <span class="inline-flex items-center gap-1">
+                                <i data-lucide="map-pin" class="w-3 h-3 text-brand"></i>
+                                <span id="store-location-header">Rosario / San Lorenzo</span>
+                            </span>
+                            <span class="text-zinc-300">•</span>
+                            <span class="text-emerald-600 font-semibold inline-flex items-center gap-1">
+                                <i data-lucide="message-circle" class="w-3 h-3"></i> Pedidos WhatsApp
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botones Derecha: Modo Dueño + Carrito -->
+                <div class="flex items-center gap-2">
+                    <button 
+                        id="owner-mode-btn"
+                        onclick="handleOwnerButtonClick()" 
+                        class="flex items-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition active:scale-95">
+                        <i data-lucide="lock" id="owner-btn-icon" class="w-4 h-4 text-zinc-700"></i>
+                        <span id="owner-btn-label">Modo Dueño</span>
+                    </button>
+
+                    <button 
+                        id="header-cart-btn"
+                        onclick="toggleCartDrawer(true)" 
+                        class="flex items-center gap-2 bg-brand hover:opacity-95 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-sm transition active:scale-95">
+                        <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                        <span id="cart-btn-text" class="hidden sm:inline">Mi Pedido</span>
+                        <span id="cart-count-badge" class="bg-white text-zinc-950 text-xs font-extrabold px-2 py-0.5 rounded-full">
+                            0
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BARRA DE FILTROS DINÁMICA POR RUBRO -->
+        <div id="storefront-filters-bar" class="bg-zinc-50 border-t border-zinc-200/80">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                
+                <!-- Filtro específico de Ropa (Talles) o info rápida de Ferretería/Gastronomía -->
+                <div id="rubro-specific-filter-area" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                    <!-- Dinámico según rubro -->
+                </div>
+
+                <!-- Filtro por Categoría -->
+                <div id="category-pills-container" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <!-- Dinámico -->
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: TIENDA PÚBLICA (CLIENTE)                                     -->
+    <!-- ===================================================================== -->
+    <main id="customer-view" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28">
+        
+        <!-- Buscador y resumen -->
+        <div class="bg-white rounded-2xl border border-zinc-200 p-3.5 sm:p-4 mb-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm text-zinc-600">
+                <div class="bg-zinc-100 text-brand p-2 rounded-xl shrink-0">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <span id="catalog-count-label">Conectando con catálogo en vivo...</span>
+                </div>
+            </div>
+
+            <div class="relative w-full sm:w-80">
+                <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input 
+                    type="text" 
+                    id="search-input" 
+                    oninput="handleSearchInput(this.value)"
+                    placeholder="Buscar producto, código o categoría..." 
+                    class="w-full text-xs sm:text-sm bg-zinc-50 pl-9 pr-8 py-2 rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900 focus:bg-white transition">
+                <button id="clear-search-btn" onclick="clearSearchInput()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Loader inicial -->
+        <div id="loading-spinner" class="py-16 text-center space-y-3">
+            <div class="w-10 h-10 border-4 border-zinc-200 border-t-zinc-900 rounded-full animate-spin mx-auto"></div>
+            <p class="text-xs font-semibold text-zinc-500">Cargando catálogo desde Supabase...</p>
+        </div>
+
+        <!-- Grilla de Productos -->
+        <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <!-- Tarjetas renderizadas dinámicamente -->
+        </div>
+
+        <!-- Estado Catálogo Vacío en Supabase -->
+        <div id="empty-catalog-state" class="hidden text-center py-14 px-4 bg-white rounded-3xl border border-zinc-200 shadow-2xs max-w-xl mx-auto">
+            <div class="w-14 h-14 rounded-2xl bg-zinc-100 text-zinc-500 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="package-open" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-base sm:text-lg font-extrabold text-zinc-950">Catálogo vacío en este local</h3>
+            <p class="text-xs sm:text-sm text-zinc-500 mt-1.5 leading-relaxed">
+                Esta tienda todavía no tiene productos cargados en Supabase. Entrá al <strong>Modo Dueño</strong> con tu usuario (<code class="bg-zinc-100 px-1.5 py-0.5 rounded text-zinc-800">admin@tuagencia.com</code>) para subir productos o cargar un lote inicial con un clic.
+            </p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2.5">
+                <button onclick="handleOwnerButtonClick()" class="bg-brand text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm hover:opacity-90 transition flex items-center gap-1.5">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Entrar a Modo Dueño</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: PANEL DE DUEÑO AUTENTICADO (SUPABASE REALTIME + STORAGE)     -->
+    <!-- ===================================================================== -->
+    <section id="owner-view" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 space-y-6">
+        
+        <!-- Barra Superior Dueño -->
+        <div class="bg-zinc-950 text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-zinc-800 shadow-md">
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="bg-emerald-500 text-zinc-950 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
+                        Sesión Activa
+                    </span>
+                    <span id="owner-email-display" class="text-xs text-zinc-400 font-mono">admin@tuagencia.com</span>
+                </div>
+                <h2 class="text-lg sm:text-2xl font-extrabold mt-1">
+                    Panel de Gestión: <span id="owner-store-title" class="text-emerald-400">Local</span>
+                </h2>
+                <p class="text-xs text-zinc-400 mt-0.5">Todo lo que cargues o modifiques acá se guarda en PostgreSQL (Supabase) y se ve al instante en la web pública.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="seedSampleProductsForCurrentStore()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Cargar 4 Productos Ejemplo</span>
+                </button>
+                <button onclick="exitOwnerMode()" class="bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-extrabold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+                    <i data-lucide="store" class="w-3.5 h-3.5"></i>
+                    <span>Ver Tienda</span>
+                </button>
+                <button onclick="handleOwnerLogout()" class="bg-zinc-800 hover:bg-rose-600 text-zinc-300 hover:text-white text-xs font-bold px-3 py-2.5 rounded-xl transition" title="Cerrar sesión">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Grid Principal: Alta de Producto + Dictado IA vs Inventario en Vivo -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Columna Izquierda (5 cols): Formularios de Carga Real -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Card 1: Alta Individual con Foto a Supabase Storage -->
+                <div class="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
+                    <div class="px-5 py-3.5 bg-zinc-900 text-white flex items-center justify-between">
+                        <span class="font-extrabold text-sm flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i>
+                            Nuevo Producto + Foto en la Nube
+                        </span>
+                        <span id="owner-rubro-form-tag" class="text-[10px] uppercase font-bold bg-zinc-800 px-2 py-0.5 rounded text-zinc-300">ROPA</span>
+                    </div>
+
+                    <form onsubmit="handleCreateProduct(event)" class="p-4 space-y-3">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Código SKU *</label>
+                                <input type="text" id="prod-sku" required placeholder="ART-01" class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-300 uppercase">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Nombre del producto *</label>
+                                <input type="text" id="prod-nombre" required placeholder="Ej: Remera Boxy / Taladro 650W" class="w-full text-xs px-3 py-2 rounded-xl border border-zinc-300">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Categoría *</label>
+                                <input type="text" id="prod-categoria" required placeholder="Ej: Remeras / Herramientas" class="w-full text-xs px-3 py-2 rounded-xl border border-zinc-300">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Precio ARS *</label>
+                                <input type="number" id="prod-precio" required min="1" step="1" placeholder="25000" class="w-full text-xs px-3 py-2 rounded-xl border border-zinc-300 font-bold">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-zinc-700 mb-1">Subtítulo / Marca / Detalle</label>
+                            <input type="text" id="prod-subtitulo" placeholder="Ej: Algodón 240g Negro / Marca Bosch / Con papas" class="w-full text-xs px-3 py-2 rounded-xl border border-zinc-300">
+                        </div>
+
+                        <!-- Campos dinámicos según el rubro del local -->
+                        <div id="dynamic-variants-fields" class="bg-zinc-50 p-3 rounded-xl border border-zinc-200">
+                            <!-- Renderizado dinámico -->
+                        </div>
+
+                        <!-- Subida real de foto a Supabase Storage -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-zinc-700 mb-1">Foto del producto (se sube a Supabase Storage)</label>
+                            <input type="file" id="prod-photo-file" accept="image/*" class="w-full text-xs text-zinc-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-zinc-900 file:text-white hover:file:bg-zinc-700 cursor-pointer">
+                        </div>
+
+                        <label class="flex items-center gap-2 text-xs font-semibold text-zinc-700 cursor-pointer pt-1">
+                            <input type="checkbox" id="prod-oferta" class="rounded border-zinc-300 text-rose-600 focus:ring-0">
+                            <span>Destacar con etiqueta "OFERTA / PROMO"</span>
+                        </label>
+
+                        <button type="submit" id="btn-submit-product" class="w-full bg-brand hover:opacity-95 text-white font-extrabold text-xs py-3 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition active:scale-95">
+                            <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                            <span>Guardar en Base de Datos Real</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Card 2: Carga Rápida por Texto / Dictado IA -->
+                <div class="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
+                    <div class="px-5 py-3 bg-zinc-100 border-b border-zinc-200 flex items-center justify-between">
+                        <span class="font-extrabold text-xs text-zinc-900 flex items-center gap-1.5">
+                            <i data-lucide="mic" class="w-4 h-4 text-rose-600"></i>
+                            Carga Rápida por Texto / Dictado IA
+                        </span>
+                        <button type="button" onclick="fillBulkExampleForRubro()" class="text-[11px] font-bold text-rose-600 hover:underline">
+                            Ver ejemplo
+                        </button>
+                    </div>
+                    <div class="p-4 space-y-2.5">
+                        <textarea id="bulk-nl-textarea" rows="3" placeholder="Escribí o dictá varios productos juntos para guardarlos en Supabase..." class="w-full text-xs p-3 rounded-xl border border-zinc-300 focus:outline-none focus:border-zinc-900"></textarea>
+                        <button type="button" onclick="processBulkInsertToSupabase()" class="w-full bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+                            <span>Interpretar y Guardar Lote en Supabase</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Card 3: Alta de Nuevo Local (Multi-Tenant SaaS) -->
+                <details class="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
+                    <summary class="px-5 py-3.5 bg-emerald-50/70 cursor-pointer font-extrabold text-xs text-emerald-950 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="building-2" class="w-4 h-4 text-emerald-600"></i>
+                            + Crear Nuevo Local Cliente (Multi-Rubro)
+                        </span>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-emerald-700"></i>
+                    </summary>
+                    <form onsubmit="handleCreateNewStore(event)" class="p-4 space-y-3 border-t border-emerald-100">
+                        <p class="text-[11px] text-zinc-500">Creá una tienda nueva para un cliente de la zona y empezá a usarla al instante sin tocar código.</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Nombre del Local *</label>
+                                <input type="text" id="new-store-nombre" required placeholder="Ej: I Love Milo" class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-300">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Slug URL (sin espacios) *</label>
+                                <input type="text" id="new-store-slug" required placeholder="ej: ilovemilo" class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-300 lowercase">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Rubro *</label>
+                                <select id="new-store-rubro" class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-300 bg-white">
+                                    <option value="ropa">Indumentaria / Ropa</option>
+                                    <option value="ferreteria">Ferretería / Repuestos</option>
+                                    <option value="gastronomia">Gastronomía / Rotisería</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Color Principal *</label>
+                                <input type="color" id="new-store-color" value="#e11d48" class="w-full h-9 p-1 rounded-xl border border-zinc-300 cursor-pointer">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">WhatsApp (con 549...) *</label>
+                                <input type="text" id="new-store-wa" required placeholder="5493415551234" class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-300">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-zinc-700 mb-1">Ciudad / Zona</label>
+                                <input type="text" id="new-store-ubicacion" placeholder="San Lorenzo" class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-300">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-zinc-700 mb-1">Email del Dueño (para editar) *</label>
+                            <input type="email" id="new-store-email" required value="admin@tuagencia.com" class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-300">
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-2.5 px-4 rounded-xl transition">
+                            Crear Tienda en Supabase
+                        </button>
+                    </form>
+                </details>
+            </div>
+
+            <!-- Columna Derecha (7 cols): Tabla en Vivo de Productos en Supabase -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
+                <div class="px-5 py-4 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-extrabold text-zinc-950 text-sm sm:text-base">Inventario en Tiempo Real (Supabase)</h3>
+                        <p class="text-[11px] text-zinc-500">Editá stock, precios u ofertas y se actualiza al instante para todos los clientes.</p>
+                    </div>
+                    <button onclick="fetchStoreProducts()" class="text-xs font-bold text-zinc-600 hover:text-zinc-950 bg-white border border-zinc-300 px-3 py-1.5 rounded-lg flex items-center gap-1">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Refrescar</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-zinc-50 border-b border-zinc-200 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">
+                                <th class="py-3 px-4">Producto</th>
+                                <th class="py-3 px-3">Precio</th>
+                                <th class="py-3 px-3 text-center">Stock / Variantes</th>
+                                <th class="py-3 px-4 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="owner-products-tbody" class="divide-y divide-zinc-100 text-xs">
+                            <!-- Dinámico -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL LOGIN DE DUEÑO (SUPABASE AUTH)                                  -->
+    <!-- ===================================================================== -->
+    <div id="owner-login-modal" class="fixed inset-0 bg-zinc-950/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-zinc-200">
+            <div class="bg-zinc-950 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+                    <h3 class="font-extrabold text-base">Acceso Dueño / Administrador</h3>
+                </div>
+                <button onclick="closeLoginModal()" class="text-zinc-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleOwnerLoginSubmit(event)" class="p-5 space-y-4">
+                <p class="text-xs text-zinc-500">Iniciá sesión con tu cuenta registrada en Supabase Authentication para gestionar el catálogo de este local.</p>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">Email</label>
+                    <input type="email" id="login-email" required value="admin@tuagencia.com" class="w-full text-sm px-3 py-2.5 rounded-xl border border-zinc-300 focus:outline-none focus:border-zinc-950">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">Contraseña</label>
+                    <input type="password" id="login-password" required placeholder="••••••••" class="w-full text-sm px-3 py-2.5 rounded-xl border border-zinc-300 focus:outline-none focus:border-zinc-950">
+                </div>
+                <div id="login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl"></div>
+                <button type="submit" id="login-submit-btn" class="w-full bg-zinc-950 hover:bg-zinc-800 text-white font-extrabold text-xs py-3 rounded-xl transition">
+                    Ingresar al Panel
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- DRAWER CARRITO / PEDIDO WHATSAPP                                      -->
+    <!-- ===================================================================== -->
+    <div id="cart-backdrop" onclick="toggleCartDrawer(false)" class="fixed inset-0 bg-zinc-950/60 backdrop-blur-xs z-40 hidden"></div>
+    <aside id="cart-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-white z-50 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="bg-brand text-white px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                <div>
+                    <h2 id="drawer-title" class="font-extrabold text-base leading-tight">Tu Pedido</h2>
+                    <p class="text-xs text-white/80">Envío directo al WhatsApp del local</p>
+                </div>
+            </div>
+            <button onclick="toggleCartDrawer(false)" class="p-2 rounded-xl text-white/80 hover:text-white">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div id="cart-items-container" class="flex-1 overflow-y-auto p-4 space-y-3 bg-zinc-50">
+            <!-- Ítems dinámicos -->
+        </div>
+
+        <div class="border-t border-zinc-200 bg-white p-4 space-y-3">
+            <div>
+                <label class="block text-xs font-bold text-zinc-700 mb-1">Tu nombre</label>
+                <input type="text" id="checkout-name" placeholder="Ej: Juan / María" class="w-full text-sm px-3 py-2 rounded-xl border border-zinc-300">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-zinc-700 mb-1">Modalidad</label>
+                <select id="checkout-modality" class="w-full text-xs font-semibold px-3 py-2.5 rounded-xl border border-zinc-300 bg-white">
+                    <!-- Opciones adaptadas según rubro -->
+                </select>
+            </div>
+
+            <div class="bg-zinc-100 p-3 rounded-xl flex items-center justify-between">
+                <span class="text-xs font-bold text-zinc-600">Total estimado</span>
+                <span id="cart-total-amount" class="text-xl font-extrabold text-zinc-950">$0</span>
+            </div>
+
+            <button id="checkout-wa-btn" onclick="sendWhatsAppCheckout()" disabled class="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-300 text-white font-extrabold py-3.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 text-sm transition">
+                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                <span>Enviar Pedido por WhatsApp</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- ASISTENTE IA MULTI-RUBRO FLOTANTE                                     -->
+    <!-- ===================================================================== -->
+    <div class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
+        <div id="ai-chat-window" class="hidden mb-3 w-[calc(100vw-2rem)] sm:w-96 bg-white rounded-2xl shadow-2xl border border-zinc-200 overflow-hidden flex flex-col max-h-[75vh]">
+            <div class="bg-brand text-white px-4 py-3 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <div>
+                        <h3 id="ai-chat-title" class="font-bold text-sm leading-tight">Asistente IA</h3>
+                        <p id="ai-chat-subtitle" class="text-[11px] text-white/80">Conectado al stock real</p>
+                    </div>
+                </div>
+                <button onclick="toggleAiAssistant()" class="text-white/80 hover:text-white p-1">
+                    <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-zinc-50 text-xs">
+                <!-- Mensaje inicial dinámico según rubro -->
+            </div>
+
+            <form onsubmit="handleAiChatMessage(event)" class="p-2.5 bg-white border-t border-zinc-200 flex items-center gap-2">
+                <input type="text" id="ai-chat-input" placeholder="Escribí tu consulta..." class="flex-1 text-xs sm:text-sm bg-zinc-100 px-3.5 py-2.5 rounded-xl focus:outline-none">
+                <button type="submit" class="bg-brand text-white p-2.5 rounded-xl shrink-0">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <button onclick="toggleAiAssistant()" class="animate-float flex items-center gap-2 bg-brand text-white px-4 py-3 rounded-full shadow-xl transition active:scale-95">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span id="ai-fab-label" class="text-xs sm:text-sm font-extrabold pr-1">Asistente IA</span>
+        </button>
+    </div>
+
+    <!-- TOAST NOTIFICACIONES -->
+    <div id="toast-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <script>
+        // =====================================================================
+        // 1. CONEXIÓN OFICIAL A TU PROYECTO SUPABASE
+        // =====================================================================
+        const SUPABASE_URL = 'https://wvckaxkiffyquuicryxj.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_FsQods9SwC8X_qihhqmI0g_l9PMRjvA';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // =====================================================================
+        // 2. ESTADO GLOBAL MULTI-TENANT
+        // =====================================================================
+        let allStores = [];
+        let currentStore = null;
+        let storeProducts = [];
+        let selectedCategory = 'Todas';
+        let selectedRopaSize = 'Todos';
+        let searchQuery = '';
+        let cardSelectedSizes = {};
+        let cart = []; // { productId, variantLabel, qty }
+        let currentUser = null;
+        let isOwnerView = false;
+
+        // =====================================================================
+        // 3. UTILIDADES GENERALES
+        // =====================================================================
+        function formatARS(amount) {
+            return new Intl.NumberFormat('es-AR', {
+                style: 'currency',
+                currency: 'ARS',
+                maximumFractionDigits: 0
+            }).format(amount || 0);
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = "bg-zinc-950 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl border border-white/15 flex items-center gap-2 transition-all duration-300";
+            el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>${message}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 2600);
+        }
+
+        function copyCurrentStoreShareLink() {
+            if (!currentStore) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('tienda', currentStore.slug);
+            const ta = document.createElement('textarea');
+            ta.value = url.toString();
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast(`Link copiado: ?tienda=${currentStore.slug}`);
+        }
+
+        // =====================================================================
+        // 4. CARGA DE LOCALES Y ADAPTACIÓN DINÁMICA POR RUBRO
+        // =====================================================================
+        async function initApp() {
+            // Verificar sesión previa de dueño si existe
+            const { data: sessionData } = await supabaseClient.auth.getSession();
+            currentUser = sessionData?.session?.user || null;
+            updateOwnerAuthButtonUI();
+
+            // Obtener todos los locales de Supabase
+            const { data: stores, error } = await supabaseClient
+                .from('locales')
+                .select('*')
+                .order('created_at', { ascending: true });
+
+            if (error) {
+                console.error("Error cargando locales:", error);
+                showToast("Error conectando con Supabase. Revisá tu conexión.");
+                return;
+            }
+
+            allStores = stores || [];
+            renderStoreSwitcher();
+
+            // Determinar qué tienda abrir desde URL ?tienda=<slug>
+            const params = new URLSearchParams(window.location.search);
+            const requestedSlug = params.get('tienda') || 'vertice-ropa';
+            const matched = allStores.find(s => s.slug === requestedSlug) || allStores[0];
+
+            if (matched) {
+                await activateStore(matched);
+            }
+        }
+
+        function renderStoreSwitcher() {
+            const select = document.getElementById('store-switcher-select');
+            if (!select) return;
+            if (allStores.length === 0) {
+                select.innerHTML = `<option value="">Sin locales en BD</option>`;
+                return;
+            }
+            select.innerHTML = allStores.map(s => `
+                <option value="${s.slug}">${s.nombre} (${s.rubro.toUpperCase()})</option>
+            `).join('');
+        }
+
+        async function switchStoreBySlug(slug) {
+            const target = allStores.find(s => s.slug === slug);
+            if (!target) return;
+            try {
+                if (window.location.protocol !== 'blob:') {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('tienda', slug);
+                    window.history.replaceState({}, '', url);
+                }
+            } catch (err) {
+                console.warn("Omitiendo actualización de URL en entorno sandbox:", err);
+            }
+            await activateStore(target);
+        }
+
+        async function activateStore(store) {
+            currentStore = store;
+            cart = [];
+            selectedCategory = 'Todas';
+            selectedRopaSize = 'Todos';
+            searchQuery = '';
+            document.getElementById('search-input').value = '';
+
+            // Aplicar color primario del local en CSS
+            document.documentElement.style.setProperty('--brand-color', store.color_primario || '#111827');
+
+            // Actualizar textos y branding del header
+            document.getElementById('store-switcher-select').value = store.slug;
+            document.getElementById('rubro-badge-top').textContent = `RUBRO: ${store.rubro.toUpperCase()}`;
+            document.getElementById('store-logo-box').textContent = store.nombre.charAt(0).toUpperCase() + '.';
+            document.getElementById('store-name-header').textContent = store.nombre;
+            document.getElementById('store-location-header').textContent = store.ubicacion || 'Rosario / San Lorenzo';
+            document.getElementById('owner-store-title').textContent = `${store.nombre} (${store.rubro})`;
+            document.getElementById('owner-rubro-form-tag').textContent = store.rubro.toUpperCase();
+
+            configureUiForRubro(store.rubro);
+            updateCartDrawerUI();
+            await fetchStoreProducts();
+            if (isOwnerView) {
+                renderOwnerDynamicFormFields();
+                renderOwnerInventoryTable();
+            }
+        }
+
+        function configureUiForRubro(rubro) {
+            const modalitySelect = document.getElementById('checkout-modality');
+            const aiTitle = document.getElementById('ai-chat-title');
+            const aiFab = document.getElementById('ai-fab-label');
+            const cartBtnText = document.getElementById('cart-btn-text');
+
+            if (rubro === 'ropa') {
+                cartBtnText.textContent = "Reserva / Bolsa";
+                aiTitle.textContent = "Estilista & Talles IA";
+                aiFab.textContent = "Asesor Talles IA";
+                modalitySelect.innerHTML = `
+                    <option value="Reservar en probador por 24 hs (Retiro en local)">Reservar en probador por 24 hs</option>
+                    <option value="Envío a domicilio en el día">Envío a domicilio en el día</option>
+                `;
+            } else if (rubro === 'ferreteria') {
+                cartBtnText.textContent = "Presupuesto / Pedido";
+                aiTitle.textContent = "Asesor Técnico IA";
+                aiFab.textContent = "Consulta Técnica IA";
+                modalitySelect.innerHTML = `
+                    <option value="Retiro en mostrador / obra">Retiro en mostrador</option>
+                    <option value="Envío a obra / domicilio">Envío a obra / domicilio</option>
+                `;
+            } else {
+                cartBtnText.textContent = "Mi Pedido";
+                aiTitle.textContent = "Recomendador de Menú IA";
+                aiFab.textContent = "¿Qué pedimos hoy? IA";
+                modalitySelect.innerHTML = `
+                    <option value="Delivery a domicilio">Delivery a domicilio</option>
+                    <option value="Retiro por el local (Take Away)">Retiro por el local</option>
+                `;
+            }
+
+            resetAiChatWelcome(rubro);
+        }
+
+        // =====================================================================
+        // 5. LECTURA EN TIEMPO REAL DE PRODUCTOS DESDE SUPABASE
+        // =====================================================================
+        async function fetchStoreProducts() {
+            if (!currentStore) return;
+            const spinner = document.getElementById('loading-spinner');
+            const grid = document.getElementById('products-grid');
+            const emptyState = document.getElementById('empty-catalog-state');
+
+            spinner.classList.remove('hidden');
+            grid.innerHTML = '';
+            emptyState.classList.add('hidden');
+
+            const { data, error } = await supabaseClient
+                .from('productos')
+                .select('*')
+                .eq('local_id', currentStore.id)
+                .order('created_at', { ascending: false });
+
+            spinner.classList.add('hidden');
+
+            if (error) {
+                console.error("Error cargando productos:", error);
+                showToast("Error leyendo productos de Supabase");
+                return;
+            }
+
+            storeProducts = data || [];
+            renderFilterBars();
+            renderProductsGrid();
+            if (isOwnerView) {
+                renderOwnerInventoryTable();
+            }
+        }
+
+        function renderFilterBars() {
+            const rubroArea = document.getElementById('rubro-specific-filter-area');
+            const catArea = document.getElementById('category-pills-container');
+
+            // 1. Filtro específico izquierdo según rubro
+            if (currentStore.rubro === 'ropa') {
+                const sizes = ['Todos', 'S', 'M', 'L', 'XL'];
+                rubroArea.innerHTML = `
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 whitespace-nowrap flex items-center gap-1">
+                        <i data-lucide="ruler" class="w-3.5 h-3.5 text-brand"></i> Solo mi talle:
+                    </span>
+                    <div class="flex items-center gap-1">
+                        ${sizes.map(sz => `
+                            <button onclick="selectRopaSizeFilter('${sz}')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition ${
+                                selectedRopaSize === sz ? 'bg-brand text-white shadow-2xs' : 'bg-white border border-zinc-200 text-zinc-700 hover:border-zinc-400'
+                            }">${sz}</button>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (currentStore.rubro === 'ferreteria') {
+                rubroArea.innerHTML = `
+                    <span class="text-xs font-bold text-zinc-600 flex items-center gap-1.5">
+                        <i data-lucide="wrench" class="w-3.5 h-3.5 text-brand"></i>
+                        <span>Stock verificado por código SKU y entrega inmediata</span>
+                    </span>
+                `;
+            } else {
+                rubroArea.innerHTML = `
+                    <span class="text-xs font-bold text-zinc-600 flex items-center gap-1.5">
+                        <i data-lucide="flame" class="w-3.5 h-3.5 text-brand"></i>
+                        <span>Elaboración fresca del día • Pedidos directos sin comisión</span>
+                    </span>
+                `;
+            }
+
+            // 2. Categorías dinámicas extraídas de los productos reales
+            const cats = ['Todas', ...new Set(storeProducts.map(p => p.categoria).filter(Boolean))];
+            catArea.innerHTML = cats.map(c => `
+                <button onclick="selectCategoryFilter('${c}')" class="whitespace-nowrap px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    selectedCategory === c ? 'bg-zinc-900 text-white' : 'bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-100'
+                }">${c}</button>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function selectRopaSizeFilter(sz) {
+            selectedRopaSize = sz;
+            if (sz !== 'Todos') {
+                storeProducts.forEach(p => {
+                    if ((p.variantes?.[sz] || 0) > 0) {
+                        cardSelectedSizes[p.id] = sz;
+                    }
+                });
+            }
+            renderFilterBars();
+            renderProductsGrid();
+        }
+
+        function selectCategoryFilter(cat) {
+            selectedCategory = cat;
+            renderFilterBars();
+            renderProductsGrid();
+        }
+
+        function handleSearchInput(val) {
+            searchQuery = val.trim().toLowerCase();
+            document.getElementById('clear-search-btn').classList.toggle('hidden', !searchQuery);
+            renderProductsGrid();
+        }
+
+        function clearSearchInput() {
+            document.getElementById('search-input').value = '';
+            handleSearchInput('');
+        }
+
+        // =====================================================================
+        // 6. RENDERIZADO DE TARJETAS SEGÚN RUBRO
+        // =====================================================================
+        function renderProductsGrid() {
+            const grid = document.getElementById('products-grid');
+            const emptyState = document.getElementById('empty-catalog-state');
+            const countLabel = document.getElementById('catalog-count-label');
+
+            if (storeProducts.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                countLabel.innerHTML = `<strong>0 productos</strong> cargados todavía en <strong>${currentStore.nombre}</strong>.`;
+                lucide.createIcons();
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            const filtered = storeProducts.filter(p => {
+                const matchCat = selectedCategory === 'Todas' || p.categoria === selectedCategory;
+                const matchText = !searchQuery ||
+                    p.nombre.toLowerCase().includes(searchQuery) ||
+                    p.sku.toLowerCase().includes(searchQuery) ||
+                    (p.subtitulo || '').toLowerCase().includes(searchQuery) ||
+                    p.categoria.toLowerCase().includes(searchQuery);
+
+                let matchRubro = true;
+                if (currentStore.rubro === 'ropa' && selectedRopaSize !== 'Todos') {
+                    matchRubro = (p.variantes?.[selectedRopaSize] || 0) > 0;
+                }
+                return matchCat && matchText && matchRubro;
+            });
+
+            countLabel.innerHTML = `Mostrando <strong class="text-zinc-950">${filtered.length}</strong> ${filtered.length === 1 ? 'producto' : 'productos'} disponibles en tiempo real.`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-white rounded-2xl border border-zinc-200">
+                        <p class="text-sm font-bold text-zinc-800">No encontramos productos con ese filtro</p>
+                        <button onclick="selectedCategory='Todas';selectedRopaSize='Todos';clearSearchInput();renderFilterBars();" class="mt-3 bg-brand text-white text-xs font-bold px-4 py-2 rounded-xl">
+                            Ver todos los productos
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => {
+                const v = p.variantes || {};
+                const imageHeader = p.imagen_url
+                    ? `<div class="relative h-48 w-full bg-zinc-100 overflow-hidden">
+                           <img src="${p.imagen_url}" alt="${p.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                           ${p.en_oferta ? `<span class="absolute top-3 right-3 bg-rose-600 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow">OFERTA</span>` : ''}
+                       </div>`
+                    : `<div class="relative h-44 w-full bg-gradient-to-br from-zinc-800 to-zinc-950 flex flex-col items-center justify-center p-4 text-white/80">
+                           <i data-lucide="${currentStore.rubro === 'ropa' ? 'shirt' : currentStore.rubro === 'ferreteria' ? 'wrench' : 'utensils'}" class="w-12 h-12 stroke-[1.5]"></i>
+                           <span class="text-[10px] font-mono uppercase tracking-widest mt-2 text-white/60">${p.sku}</span>
+                           ${p.en_oferta ? `<span class="absolute top-3 right-3 bg-rose-600 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow">OFERTA</span>` : ''}
+                       </div>`;
+
+                // Bloque de variantes y botón adaptado al rubro
+                let rubroBlock = '';
+                if (currentStore.rubro === 'ropa') {
+                    const sizeKeys = ['S', 'M', 'L', 'XL'];
+                    const availSizes = sizeKeys.filter(sz => (v[sz] || 0) > 0);
+                    let activeSz = cardSelectedSizes[p.id];
+                    if (selectedRopaSize !== 'Todos' && availSizes.includes(selectedRopaSize)) {
+                        activeSz = selectedRopaSize;
+                    } else if (!activeSz || !availSizes.includes(activeSz)) {
+                        activeSz = availSizes[0] || 'M';
+                    }
+                    cardSelectedSizes[p.id] = activeSz;
+
+                    rubroBlock = `
+                        <div class="mt-3 pt-2.5 border-t border-zinc-100">
+                            <div class="flex items-center justify-between text-[10px] text-zinc-500 mb-1.5">
+                                <span class="font-bold uppercase">Talles:</span>
+                                <span>${availSizes.length > 0 ? `${v[activeSz]} un. en ${activeSz}` : 'Agotado'}</span>
+                            </div>
+                            <div class="flex gap-1.5">
+                                ${sizeKeys.map(sz => {
+                                    const hasStock = (v[sz] || 0) > 0;
+                                    const isSel = sz === activeSz && hasStock;
+                                    return `
+                                        <button type="button" ${!hasStock ? 'disabled' : `onclick="cardSelectedSizes[${p.id}]='${sz}';renderProductsGrid();"`}
+                                            class="w-8 h-8 rounded-lg text-xs font-extrabold transition ${
+                                                !hasStock ? 'bg-zinc-100 text-zinc-300 line-through cursor-not-allowed'
+                                                : isSel ? 'bg-brand text-white shadow-2xs' : 'bg-white border border-zinc-300 text-zinc-800'
+                                            }">${sz}</button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            ${availSizes.length > 0 ? `
+                                <button onclick="addToCart(${p.id}, 'Talle ${activeSz}')" class="w-full bg-brand hover:opacity-95 text-white font-bold text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95">
+                                    <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+                                    <span>Agregar Talle ${activeSz}</span>
+                                </button>
+                            ` : `<button disabled class="w-full bg-zinc-100 text-zinc-400 font-bold text-xs py-2.5 rounded-xl">Sin Stock</button>`}
+                        </div>
+                    `;
+                } else if (currentStore.rubro === 'ferreteria') {
+                    const stockUnits = Number(v.stock ?? 10);
+                    rubroBlock = `
+                        <div class="mt-3 pt-2.5 border-t border-zinc-100 flex items-center justify-between text-[11px]">
+                            <span class="text-zinc-500">Disponibilidad:</span>
+                            <span class="font-bold ${stockUnits > 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${stockUnits > 0 ? `${stockUnits} un. en stock` : 'Sin stock'}
+                            </span>
+                        </div>
+                        <div class="mt-3">
+                            <button ${stockUnits <= 0 ? 'disabled' : `onclick="addToCart(${p.id}, 'Unidad')"`} class="w-full bg-brand disabled:bg-zinc-200 text-white font-bold text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                <span>Sumar al Pedido</span>
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    const available = v.disponible !== false;
+                    const portions = v.porciones || 'Porción individual';
+                    rubroBlock = `
+                        <div class="mt-3 pt-2.5 border-t border-zinc-100 flex items-center justify-between text-[11px]">
+                            <span class="text-zinc-500">${portions}</span>
+                            <span class="font-bold ${available ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${available ? 'Disponible hoy' : 'Agotado hoy'}
+                            </span>
+                        </div>
+                        <div class="mt-3">
+                            <button ${!available ? 'disabled' : `onclick="addToCart(${p.id}, '${portions}')"`} class="w-full bg-brand disabled:bg-zinc-200 text-white font-bold text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95">
+                                <i data-lucide="utensils" class="w-3.5 h-3.5"></i>
+                                <span>Pedir Ahora</span>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <article class="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between group">
+                        <div>
+                            ${imageHeader}
+                            <div class="p-4">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand">${p.categoria}</span>
+                                    <span class="text-[10px] font-mono text-zinc-400">${p.sku}</span>
+                                </div>
+                                <h3 class="font-extrabold text-zinc-950 text-sm sm:text-base leading-snug mt-0.5">${p.nombre}</h3>
+                                ${p.subtitulo ? `<p class="text-xs text-zinc-500 mt-1 line-clamp-2">${p.subtitulo}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="px-4 pb-4">
+                            <div class="text-lg font-extrabold text-zinc-950">${formatARS(p.precio)}</div>
+                            ${rubroBlock}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // 7. CARRITO Y ENVÍO A WHATSAPP
+        // =====================================================================
+        function addToCart(productId, variantLabel) {
+            const prod = storeProducts.find(p => p.id === productId);
+            if (!prod) return;
+
+            const existing = cart.find(item => item.productId === productId && item.variantLabel === variantLabel);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ productId, variantLabel, qty: 1 });
+            }
+            updateCartDrawerUI();
+            showToast(`Agregado: ${prod.nombre} (${variantLabel})`);
+        }
+
+        function changeCartQty(index, delta) {
+            if (!cart[index]) return;
+            cart[index].qty += delta;
+            if (cart[index].qty <= 0) {
+                cart.splice(index, 1);
+            }
+            updateCartDrawerUI();
+        }
+
+        function updateCartDrawerUI() {
+            const badge = document.getElementById('cart-count-badge');
+            const container = document.getElementById('cart-items-container');
+            const totalEl = document.getElementById('cart-total-amount');
+            const waBtn = document.getElementById('checkout-wa-btn');
+
+            const totalItems = cart.reduce((acc, i) => acc + i.qty, 0);
+            badge.textContent = totalItems;
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center py-12 text-zinc-400">
+                        <i data-lucide="shopping-bag" class="w-10 h-10 mb-2"></i>
+                        <p class="text-xs font-bold text-zinc-700">Tu pedido está vacío</p>
+                        <p class="text-[11px] mt-1">Agregá productos del catálogo para enviarlos por WhatsApp.</p>
+                    </div>
+                `;
+                totalEl.textContent = "$0";
+                waBtn.disabled = true;
+                lucide.createIcons();
+                return;
+            }
+
+            waBtn.disabled = false;
+            let grandTotal = 0;
+
+            container.innerHTML = cart.map((item, idx) => {
+                const prod = storeProducts.find(p => p.id === item.productId);
+                if (!prod) return '';
+                const sub = Number(prod.precio) * item.qty;
+                grandTotal += sub;
+                return `
+                    <div class="bg-white p-3 rounded-xl border border-zinc-200 flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <span class="text-[10px] font-bold bg-zinc-100 text-zinc-700 px-2 py-0.5 rounded">${item.variantLabel}</span>
+                            <h4 class="text-xs font-extrabold text-zinc-900 truncate mt-1">${prod.nombre}</h4>
+                            <div class="text-xs font-extrabold text-brand mt-0.5">${formatARS(sub)}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="changeCartQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-zinc-100 font-bold text-xs">-</button>
+                            <span class="text-xs font-extrabold w-5 text-center">${item.qty}</span>
+                            <button onclick="changeCartQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-zinc-100 font-bold text-xs">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            totalEl.textContent = formatARS(grandTotal);
+            lucide.createIcons();
+        }
+
+        function toggleCartDrawer(open) {
+            const backdrop = document.getElementById('cart-backdrop');
+            const drawer = document.getElementById('cart-drawer');
+            if (open) {
+                backdrop.classList.remove('hidden');
+                setTimeout(() => drawer.classList.remove('translate-x-full'), 10);
+            } else {
+                drawer.classList.add('translate-x-full');
+                setTimeout(() => backdrop.classList.add('hidden'), 300);
+            }
+        }
+
+        function sendWhatsAppCheckout() {
+            if (cart.length === 0 || !currentStore) return;
+            const customerName = document.getElementById('checkout-name').value.trim();
+            const modality = document.getElementById('checkout-modality').value;
+            let total = 0;
+
+            const lines = [
+                `Hola *${currentStore.nombre}*! 👋`,
+                `Te paso mi pedido desde la web:`
+            ];
+            if (customerName) lines.push(`👤 *Cliente:* ${customerName}`);
+            lines.push(`📍 *Modalidad:* ${modality}`);
+            lines.push(``);
+
+            cart.forEach(item => {
+                const prod = storeProducts.find(p => p.id === item.productId);
+                if (prod) {
+                    const sub = Number(prod.precio) * item.qty;
+                    total += sub;
+                    lines.push(`• *${item.qty}x* ${prod.nombre} (${item.variantLabel}) — ${formatARS(sub)}`);
+                }
+            });
+
+            lines.push(``);
+            lines.push(`💳 *Total estimado:* ${formatARS(total)}`);
+
+            const cleanPhone = (currentStore.whatsapp || '5493410000000').replace(/\D/g, '');
+            const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        // =====================================================================
+        // 8. AUTENTICACIÓN REAL DEL DUEÑO (SUPABASE AUTH)
+        // =====================================================================
+        function updateOwnerAuthButtonUI() {
+            const icon = document.getElementById('owner-btn-icon');
+            const label = document.getElementById('owner-btn-label');
+            const emailDisplay = document.getElementById('owner-email-display');
+
+            if (currentUser) {
+                icon.setAttribute('data-lucide', 'unlock');
+                label.textContent = isOwnerView ? 'Ver Tienda' : 'Panel Dueño';
+                if (emailDisplay) emailDisplay.textContent = currentUser.email;
+            } else {
+                icon.setAttribute('data-lucide', 'lock');
+                label.textContent = 'Modo Dueño';
+            }
+            lucide.createIcons();
+        }
+
+        function handleOwnerButtonClick() {
+            if (!currentUser) {
+                const modal = document.getElementById('owner-login-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                return;
+            }
+            if (isOwnerView) {
+                exitOwnerMode();
+            } else {
+                enterOwnerMode();
+            }
+        }
+
+        function closeLoginModal() {
+            const modal = document.getElementById('owner-login-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleOwnerLoginSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errBox = document.getElementById('login-error-msg');
+            const btn = document.getElementById('login-submit-btn');
+
+            errBox.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = "Verificando credenciales...";
+
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+            btn.disabled = false;
+            btn.textContent = "Ingresar al Panel";
+
+            if (error) {
+                errBox.textContent = "Credenciales incorrectas o usuario no creado en Supabase Auth.";
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            currentUser = data.user;
+            closeLoginModal();
+            enterOwnerMode();
+            showToast(`Bienvenido, ${currentUser.email}`);
+        }
+
+        async function handleOwnerLogout() {
+            await supabaseClient.auth.signOut();
+            currentUser = null;
+            exitOwnerMode();
+            updateOwnerAuthButtonUI();
+            showToast("Sesión cerrada");
+        }
+
+        function enterOwnerMode() {
+            isOwnerView = true;
+            document.getElementById('customer-view').classList.add('hidden');
+            document.getElementById('storefront-filters-bar').classList.add('hidden');
+            document.getElementById('owner-view').classList.remove('hidden');
+            updateOwnerAuthButtonUI();
+            renderOwnerDynamicFormFields();
+            renderOwnerInventoryTable();
+        }
+
+        function exitOwnerMode() {
+            isOwnerView = false;
+            document.getElementById('owner-view').classList.add('hidden');
+            document.getElementById('customer-view').classList.remove('hidden');
+            document.getElementById('storefront-filters-bar').classList.remove('hidden');
+            updateOwnerAuthButtonUI();
+            renderFilterBars();
+            renderProductsGrid();
+        }
+
+        // =====================================================================
+        // 9. GESTIÓN REAL DE PRODUCTOS, STORAGE Y LOCALES EN SUPABASE
+        // =====================================================================
+        function renderOwnerDynamicFormFields() {
+            const box = document.getElementById('dynamic-variants-fields');
+            if (!box || !currentStore) return;
+
+            if (currentStore.rubro === 'ropa') {
+                box.innerHTML = `
+                    <span class="block text-[11px] font-bold text-zinc-700 mb-1.5">Stock inicial por talle:</span>
+                    <div class="grid grid-cols-4 gap-2 text-center">
+                        <div><span class="text-[10px] font-extrabold text-zinc-500">S</span><input type="number" id="var-s" value="2" min="0" class="w-full text-center text-xs font-bold py-1 rounded border border-zinc-300 bg-white"></div>
+                        <div><span class="text-[10px] font-extrabold text-zinc-500">M</span><input type="number" id="var-m" value="4" min="0" class="w-full text-center text-xs font-bold py-1 rounded border border-zinc-300 bg-white"></div>
+                        <div><span class="text-[10px] font-extrabold text-zinc-500">L</span><input type="number" id="var-l" value="4" min="0" class="w-full text-center text-xs font-bold py-1 rounded border border-zinc-300 bg-white"></div>
+                        <div><span class="text-[10px] font-extrabold text-zinc-500">XL</span><input type="number" id="var-xl" value="2" min="0" class="w-full text-center text-xs font-bold py-1 rounded border border-zinc-300 bg-white"></div>
+                    </div>
+                `;
+            } else if (currentStore.rubro === 'ferreteria') {
+                box.innerHTML = `
+                    <label class="block text-[11px] font-bold text-zinc-700 mb-1">Stock físico en unidades:</label>
+                    <input type="number" id="var-stock" value="15" min="0" class="w-full text-xs font-bold px-3 py-1.5 rounded-lg border border-zinc-300 bg-white">
+                `;
+            } else {
+                box.innerHTML = `
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-bold text-zinc-700 mb-1">Porciones / Tamaño</label>
+                            <input type="text" id="var-porciones" value="Para 2 personas" class="w-full text-xs px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white">
+                        </div>
+                        <div class="flex items-end pb-1">
+                            <label class="flex items-center gap-2 text-xs font-bold text-zinc-700">
+                                <input type="checkbox" id="var-disponible" checked> Disponible hoy
+                            </label>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        async function uploadImageToSupabaseStorage(file) {
+            if (!file) return null;
+            const ext = file.name.split('.').pop();
+            const filePath = `${currentStore.slug}/${Date.now()}.${ext}`;
+
+            // Intentar primero en 'catalogo.fotos' (como lo creó Juan Cruz) y fallback a 'catalogo-fotos'
+            let bucketName = 'catalogo.fotos';
+            let uploadRes = await supabaseClient.storage.from(bucketName).upload(filePath, file, { upsert: true });
+
+            if (uploadRes.error) {
+                bucketName = 'catalogo-fotos';
+                uploadRes = await supabaseClient.storage.from(bucketName).upload(filePath, file, { upsert: true });
+            }
+
+            if (uploadRes.error) {
+                console.warn("No se pudo subir foto a Storage:", uploadRes.error.message);
+                showToast("Aviso: revisá políticas del bucket en Storage para fotos");
+                return null;
+            }
+
+            const { data: pubUrl } = supabaseClient.storage.from(bucketName).getPublicUrl(filePath);
+            return pubUrl?.publicUrl || null;
+        }
+
+        async function handleCreateProduct(e) {
+            e.preventDefault();
+            if (!currentStore || !currentUser) return;
+
+            const btn = document.getElementById('btn-submit-product');
+            btn.disabled = true;
+            btn.innerHTML = `<span>Guardando en Supabase...</span>`;
+
+            const sku = document.getElementById('prod-sku').value.trim().toUpperCase();
+            const nombre = document.getElementById('prod-nombre').value.trim();
+            const categoria = document.getElementById('prod-categoria').value.trim();
+            const precio = parseFloat(document.getElementById('prod-precio').value) || 0;
+            const subtitulo = document.getElementById('prod-subtitulo').value.trim();
+            const en_oferta = document.getElementById('prod-oferta').checked;
+            const fileInput = document.getElementById('prod-photo-file');
+
+            let variantes = {};
+            if (currentStore.rubro === 'ropa') {
+                variantes = {
+                    S: parseInt(document.getElementById('var-s')?.value, 10) || 0,
+                    M: parseInt(document.getElementById('var-m')?.value, 10) || 0,
+                    L: parseInt(document.getElementById('var-l')?.value, 10) || 0,
+                    XL: parseInt(document.getElementById('var-xl')?.value, 10) || 0
+                };
+            } else if (currentStore.rubro === 'ferreteria') {
+                variantes = { stock: parseInt(document.getElementById('var-stock')?.value, 10) || 0 };
+            } else {
+                variantes = {
+                    porciones: document.getElementById('var-porciones')?.value.trim() || 'Individual',
+                    disponible: document.getElementById('var-disponible')?.checked ?? true
+                };
+            }
+
+            let imagen_url = null;
+            if (fileInput.files && fileInput.files[0]) {
+                imagen_url = await uploadImageToSupabaseStorage(fileInput.files[0]);
+            }
+
+            const { error } = await supabaseClient.from('productos').insert([{
+                local_id: currentStore.id,
+                sku,
+                nombre,
+                categoria,
+                subtitulo,
+                precio,
+                variantes,
+                en_oferta,
+                imagen_url
+            }]);
+
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="cloud-upload" class="w-4 h-4"></i><span>Guardar en Base de Datos Real</span>`;
+            lucide.createIcons();
+
+            if (error) {
+                console.error("Error insertando producto:", error);
+                showToast(`Error RLS: verificá que ${currentUser.email} sea dueño de este local`);
+                return;
+            }
+
+            e.target.reset();
+            renderOwnerDynamicFormFields();
+            await fetchStoreProducts();
+            showToast("✔ Producto guardado en Supabase en tiempo real");
+        }
+
+        function fillBulkExampleForRubro() {
+            const ta = document.getElementById('bulk-nl-textarea');
+            if (currentStore.rubro === 'ropa') {
+                ta.value = "Remera Boxy Negra $26500 2S 4M 4L 2XL\nCamisa Lino Arena $38900 1S 3M 3L 1XL";
+            } else if (currentStore.rubro === 'ferreteria') {
+                ta.value = "Taladro Percutor 650W $89000\nDisco Corte Metal 115mm $3200";
+            } else {
+                ta.value = "Milanesa Napolitana con Fritas $14500\nEmpanadas Carne Cortada a Cuchillo x12 $16000";
+            }
+        }
+
+        async function processBulkInsertToSupabase() {
+            const raw = document.getElementById('bulk-nl-textarea').value.trim();
+            if (!raw || !currentStore) return;
+
+            const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+            const rowsToInsert = lines.map((line, idx) => {
+                const priceMatch = line.match(/\$\s*(\d[\d.,]*)/);
+                const precio = priceMatch ? parseInt(priceMatch[1].replace(/[.,]/g, ''), 10) : 20000;
+                const cleanName = line.split('$')[0].trim() || `Producto Lote ${idx + 1}`;
+
+                let variantes = {};
+                if (currentStore.rubro === 'ropa') {
+                    const s = parseInt((line.match(/(\d+)\s*S\b/i) || [])[1], 10) || 2;
+                    const m = parseInt((line.match(/(\d+)\s*M\b/i) || [])[1], 10) || 3;
+                    const l = parseInt((line.match(/(\d+)\s*L\b/i) || [])[1], 10) || 3;
+                    const xl = parseInt((line.match(/(\d+)\s*XL\b/i) || [])[1], 10) || 1;
+                    variantes = { S: s, M: m, L: l, XL: xl };
+                } else if (currentStore.rubro === 'ferreteria') {
+                    variantes = { stock: 20 };
+                } else {
+                    variantes = { porciones: 'Porción', disponible: true };
+                }
+
+                return {
+                    local_id: currentStore.id,
+                    sku: `LOTE-${Date.now().toString().slice(-4)}-${idx + 1}`,
+                    nombre: cleanName,
+                    categoria: currentStore.rubro === 'ropa' ? 'General' : currentStore.rubro === 'ferreteria' ? 'Ferretería' : 'Menú',
+                    subtitulo: 'Carga rápida IA',
+                    precio,
+                    variantes,
+                    en_oferta: false
+                };
+            });
+
+            const { error } = await supabaseClient.from('productos').insert(rowsToInsert);
+            if (error) {
+                showToast("Error guardando lote en Supabase");
+                return;
+            }
+
+            document.getElementById('bulk-nl-textarea').value = '';
+            await fetchStoreProducts();
+            showToast(`🚀 ${rowsToInsert.length} productos guardados en la nube`);
+        }
+
+        async function seedSampleProductsForCurrentStore() {
+            if (!currentStore) return;
+            let samples = [];
+
+            if (currentStore.rubro === 'ropa') {
+                samples = [
+                    { local_id: currentStore.id, sku: 'VRT-01', nombre: 'Remera Oversize Heavy 240g', categoria: 'Remeras', subtitulo: 'Algodón peinado Negro Lavado', precio: 26500, variantes: { S: 3, M: 5, L: 4, XL: 2 }, en_oferta: false },
+                    { local_id: currentStore.id, sku: 'VRT-02', nombre: 'Camisa Lino Relaxed', categoria: 'Camisas', subtitulo: 'Lino natural respirable Arena', precio: 38900, variantes: { S: 2, M: 4, L: 3, XL: 2 }, en_oferta: false },
+                    { local_id: currentStore.id, sku: 'VRT-03', nombre: 'Jean Cargo Parachute', categoria: 'Pantalones', subtitulo: 'Denim rígido Azul Óxido', precio: 56000, variantes: { S: 2, M: 4, L: 4, XL: 1 }, en_oferta: true },
+                    { local_id: currentStore.id, sku: 'VRT-04', nombre: 'Bermuda Sastrera Pinzada', categoria: 'Pantalones', subtitulo: 'Gabardina liviana Crudo', precio: 42000, variantes: { S: 3, M: 3, L: 2, XL: 2 }, en_oferta: false }
+                ];
+            } else if (currentStore.rubro === 'ferreteria') {
+                samples = [
+                    { local_id: currentStore.id, sku: 'FER-101', nombre: 'Amoladora Angular 115mm 820W', categoria: 'Herramientas Eléctricas', subtitulo: 'Uso profesional + llave de ajuste', precio: 74500, variantes: { stock: 8 }, en_oferta: true },
+                    { local_id: currentStore.id, sku: 'FER-102', nombre: 'Kit Mechas HSS Acero Rápido x19', categoria: 'Accesorios', subtitulo: '1mm a 10mm estuche metálico', precio: 24900, variantes: { stock: 15 }, en_oferta: false },
+                    { local_id: currentStore.id, sku: 'FER-103', nombre: 'Membrana Líquida Fibrada 20kg', categoria: 'Pinturería', subtitulo: 'Impermeabilizante techos blanco', precio: 68000, variantes: { stock: 6 }, en_oferta: false },
+                    { local_id: currentStore.id, sku: 'FER-104', nombre: 'Llave Stilson Caño 14 Pulgadas', categoria: 'Herramientas Manuales', subtitulo: 'Acero cromo vanadio reforzado', precio: 31200, variantes: { stock: 12 }, en_oferta: false }
+                ];
+            } else {
+                samples = [
+                    { local_id: currentStore.id, sku: 'GAS-01', nombre: 'Suprema Napolitana con Fritas', categoria: 'Platos Principales', subtitulo: 'Jamón, muzzarella, salsa casera y papas', precio: 14800, variantes: { porciones: 'Abundante (1-2 pers)', disponible: true }, en_oferta: false },
+                    { local_id: currentStore.id, sku: 'GAS-02', nombre: 'Pizza Especial Jamón y Morrones', categoria: 'Pizzas', subtitulo: '8 porciones masa madre', precio: 16500, variantes: { porciones: '8 porciones', disponible: true }, en_oferta: true },
+                    { local_id: currentStore.id, sku: 'GAS-03', nombre: 'Docena Empanadas Surtidas', categoria: 'Empanadas', subtitulo: 'Carne suave, pollo, jamón y queso', precio: 15600, variantes: { porciones: '12 unidades', disponible: true }, en_oferta: false },
+                    { local_id: currentStore.id, sku: 'GAS-04', nombre: 'Tarta Verdura y Calabaza', categoria: 'Tartas', subtitulo: 'Porción grande con ensalada mixta', precio: 9500, variantes: { porciones: 'Individual', disponible: true }, en_oferta: false }
+                ];
+            }
+
+            const { error } = await supabaseClient.from('productos').insert(samples);
+            if (error) {
+                showToast("Error cargando ejemplos: verificá sesión de dueño");
+                return;
+            }
+            await fetchStoreProducts();
+            showToast("✨ 4 productos de ejemplo guardados en Supabase");
+        }
+
+        function renderOwnerInventoryTable() {
+            const tbody = document.getElementById('owner-products-tbody');
+            if (!tbody) return;
+
+            if (storeProducts.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-xs text-zinc-500">Todavía no hay productos en este local. Usá el formulario de la izquierda o "Cargar 4 Productos Ejemplo".</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = storeProducts.map(p => {
+                const v = p.variantes || {};
+                let stockControls = '';
+
+                if (currentStore.rubro === 'ropa') {
+                    stockControls = ['S', 'M', 'L', 'XL'].map(sz => `
+                        <div class="inline-flex flex-col items-center bg-zinc-50 border border-zinc-200 rounded px-1.5 py-0.5">
+                            <span class="text-[9px] font-extrabold text-zinc-500">${sz}</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="updateProductVariantDB(${p.id}, '${sz}', -1)" class="text-[10px] font-bold px-1 bg-zinc-200 rounded">-</button>
+                                <span class="text-[11px] font-extrabold">${v[sz] || 0}</span>
+                                <button onclick="updateProductVariantDB(${p.id}, '${sz}', 1)" class="text-[10px] font-bold px-1 bg-zinc-200 rounded">+</button>
+                            </div>
+                        </div>
+                    `).join('');
+                } else if (currentStore.rubro === 'ferreteria') {
+                    stockControls = `
+                        <div class="inline-flex items-center gap-1.5 bg-zinc-50 border border-zinc-200 rounded-lg px-2 py-1">
+                            <button onclick="updateProductVariantDB(${p.id}, 'stock', -1)" class="w-5 h-5 bg-zinc-200 rounded font-bold">-</button>
+                            <span class="font-extrabold text-xs px-1">${v.stock ?? 0} un.</span>
+                            <button onclick="updateProductVariantDB(${p.id}, 'stock', 1)" class="w-5 h-5 bg-zinc-200 rounded font-bold">+</button>
+                        </div>
+                    `;
+                } else {
+                    const disp = v.disponible !== false;
+                    stockControls = `
+                        <button onclick="toggleGastroAvailableDB(${p.id})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${disp ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                            ${disp ? '✔ Disponible' : '✖ Agotado'}
+                        </button>
+                    `;
+                }
+
+                return `
+                    <tr class="hover:bg-zinc-50">
+                        <td class="py-3 px-4">
+                            <div class="font-bold text-zinc-950">${p.nombre}</div>
+                            <div class="text-[10px] text-zinc-500">${p.sku} • ${p.categoria}</div>
+                        </td>
+                        <td class="py-3 px-3">
+                            <input type="number" value="${p.precio}" onchange="updateProductPriceDB(${p.id}, this.value)" class="w-20 text-xs font-extrabold px-2 py-1 rounded border border-zinc-300">
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            <div class="flex flex-wrap justify-center gap-1">${stockControls}</div>
+                        </td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <button onclick="deleteProductDB(${p.id})" class="text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg transition" title="Eliminar producto">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        async function updateProductVariantDB(productId, key, delta) {
+            const prod = storeProducts.find(p => p.id === productId);
+            if (!prod) return;
+            const nextVariantes = { ...(prod.variantes || {}) };
+            nextVariantes[key] = Math.max(0, (Number(nextVariantes[key]) || 0) + delta);
+
+            const { error } = await supabaseClient
+                .from('productos')
+                .update({ variantes: nextVariantes })
+                .eq('id', productId);
+
+            if (!error) {
+                prod.variantes = nextVariantes;
+                renderOwnerInventoryTable();
+            }
+        }
+
+        async function toggleGastroAvailableDB(productId) {
+            const prod = storeProducts.find(p => p.id === productId);
+            if (!prod) return;
+            const nextVariantes = { ...(prod.variantes || {}), disponible: !(prod.variantes?.disponible !== false) };
+
+            const { error } = await supabaseClient
+                .from('productos')
+                .update({ variantes: nextVariantes })
+                .eq('id', productId);
+
+            if (!error) {
+                prod.variantes = nextVariantes;
+                renderOwnerInventoryTable();
+            }
+        }
+
+        async function updateProductPriceDB(productId, rawPrice) {
+            const precio = parseFloat(rawPrice);
+            if (isNaN(precio) || precio <= 0) return;
+
+            const { error } = await supabaseClient
+                .from('productos')
+                .update({ precio })
+                .eq('id', productId);
+
+            if (!error) {
+                showToast(`Precio actualizado a ${formatARS(precio)}`);
+            }
+        }
+
+        async function deleteProductDB(productId) {
+            const { error } = await supabaseClient
+                .from('productos')
+                .delete()
+                .eq('id', productId);
+
+            if (!error) {
+                storeProducts = storeProducts.filter(p => p.id !== productId);
+                renderOwnerInventoryTable();
+                showToast("Producto eliminado de Supabase");
+            }
+        }
+
+        async function handleCreateNewStore(e) {
+            e.preventDefault();
+            const nombre = document.getElementById('new-store-nombre').value.trim();
+            const slug = document.getElementById('new-store-slug').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+            const rubro = document.getElementById('new-store-rubro').value;
+            const color_primario = document.getElementById('new-store-color').value;
+            const whatsapp = document.getElementById('new-store-wa').value.trim();
+            const ubicacion = document.getElementById('new-store-ubicacion').value.trim();
+            const dueno_email = document.getElementById('new-store-email').value.trim();
+
+            const { data, error } = await supabaseClient
+                .from('locales')
+                .insert([{ nombre, slug, rubro, color_primario, whatsapp, ubicacion, dueno_email }])
+                .select()
+                .single();
+
+            if (error) {
+                showToast("Error creando local: verificá que el slug no esté repetido");
+                return;
+            }
+
+            allStores.push(data);
+            renderStoreSwitcher();
+            await switchStoreBySlug(data.slug);
+            e.target.reset();
+            showToast(`🎉 Local "${nombre}" creado y activo`);
+        }
+
+        // =====================================================================
+        // 10. ASISTENTE IA MULTI-RUBRO (CONSULTA STOCK REAL DE SUPABASE)
+        // =====================================================================
+        let isAiOpen = false;
+
+        function toggleAiAssistant() {
+            isAiOpen = !isAiOpen;
+            document.getElementById('ai-chat-window').classList.toggle('hidden', !isAiOpen);
+        }
+
+        function resetAiChatWelcome(rubro) {
+            const box = document.getElementById('ai-chat-messages');
+            let welcome = `¡Hola! Soy el asistente de <strong>${currentStore?.nombre}</strong>.`;
+            if (rubro === 'ropa') {
+                welcome += ` Pasame tu altura y peso (ej: <em>"mido 1,75 y peso 88kg"</em>) y te digo tu talle exacto con stock real.`;
+            } else if (rubro === 'ferreteria') {
+                welcome += ` Decime qué trabajo vas a hacer y te busco las herramientas o materiales disponibles.`;
+            } else {
+                welcome += ` Decime cuántos son o qué tenés ganas de comer y te armo el pedido ideal.`;
+            }
+            box.innerHTML = `<div class="bg-white border border-zinc-200 rounded-2xl p-3 text-zinc-700 leading-relaxed">${welcome}</div>`;
+        }
+
+        function handleAiChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('ai-chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+
+            const box = document.getElementById('ai-chat-messages');
+            box.innerHTML += `<div class="flex justify-end"><div class="bg-zinc-950 text-white rounded-2xl px-3.5 py-2 max-w-[85%]">${text}</div></div>`;
+
+            let replyHtml = '';
+            if (currentStore.rubro === 'ropa') {
+                const hMatch = text.match(/\b(1[.,]\d{2}|1\d{2})\b/);
+                const wMatch = text.match(/\b(\d{2,3})\s*(?:kg|kilos)?\b/i);
+                let detectedSize = null;
+                if (hMatch && wMatch) {
+                    let h = parseFloat(hMatch[1].replace(',', '.'));
+                    if (h > 3) h /= 100;
+                    const w = parseFloat(wMatch[1]);
+                    const bmi = w / (h * h);
+                    detectedSize = bmi >= 27.5 || w >= 86 ? 'XL' : bmi >= 24.5 || w >= 76 ? 'L' : bmi >= 21 ? 'M' : 'S';
+                }
+
+                if (detectedSize) {
+                    selectRopaSizeFilter(detectedSize);
+                    const matching = storeProducts.filter(p => (p.variantes?.[detectedSize] || 0) > 0);
+                    replyHtml = `Por tus medidas te corresponde un <strong>talle ${detectedSize}</strong>. Ya filtré el catálogo en <strong>${detectedSize}</strong> y encontré <strong>${matching.length}</strong> prendas disponibles hoy.`;
+                } else {
+                    replyHtml = `Tenemos <strong>${storeProducts.length}</strong> modelos activos. Decime tu altura y peso o elegí tu talle arriba para mostrarte solo lo disponible.`;
+                }
+            } else {
+                const matches = storeProducts.filter(p =>
+                    p.nombre.toLowerCase().includes(text.toLowerCase()) ||
+                    (p.subtitulo || '').toLowerCase().includes(text.toLowerCase())
+                );
+                if (matches.length > 0) {
+                    replyHtml = `Encontré estas opciones disponibles hoy:<br>` + matches.slice(0, 3).map(m => `• <strong>${m.nombre}</strong> — ${formatARS(m.precio)}`).join('<br>');
+                } else {
+                    replyHtml = `Contamos con <strong>${storeProducts.length}</strong> opciones en el catálogo de ${currentStore.nombre}. Podés agregarlas directo al carrito y confirmar por WhatsApp.`;
+                }
+            }
+
+            box.innerHTML += `<div class="flex justify-start"><div class="bg-white border border-zinc-200 rounded-2xl p-3 max-w-[90%] text-zinc-700 leading-relaxed">${replyHtml}</div></div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // =====================================================================
+        // 11. ARRANCAR APLICACIÓN
+        // =====================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initApp();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
